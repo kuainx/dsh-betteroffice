@@ -1,6 +1,6 @@
 {
   "name": "dsh-betteroffice",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "在 DSH 里打开、读取并编辑 Word/Excel/PowerPoint 文档（BetterOffice MCP 宿主插件）",
   "keywords": [
     "betteroffice",
@@ -24,7 +24,8 @@
     "lib/src",
     "client.js",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "DESIGN.md"
   ],
   "type": "module",
   "main": "lib/src/index.js",

@@ -99,7 +99,7 @@ export function resolveMcpRuntime(input: ResolveRuntimeInput): RuntimeResolution
     if (first === undefined) {
       throw new RuntimeUnavailableError(
         '未找到 Node：BetterOffice MCP 需要 Node.js ≥ ' +
-          `${MIN_NODE_VERSION}。请安装 Node.js，或在设置 → 插件配置 → BetterOffice 里填写 node 可执行文件路径。`,
+          `${MIN_NODE_VERSION}。请安装 Node.js，或在设置 → 插件 → dsh-betteroffice 里填写 node 可执行文件路径。`,
       )
     }
     command = first

@@ -22,7 +22,7 @@
 | Host：MCP 运行环境管理      | 发现和验证运行环境；管理私有版本；按任务启动、调用和关闭 BetterOffice MCP；处理取消、超时和断线。                  |
 | Client：BetterOffice 配置页 | 展示运行环境状态、安装/更新/回退操作与工作文件夹设置。通过 DSH Host 接口执行，不在浏览器里操作本机文件或启动进程。 |
 
-配置页放在 **设置 → 插件配置 → BetterOffice**。调研时已在 DSH `0.2.3-alpha.2` 的运行环境确认 `plugins.bundle.config` 可用：按 Bundle 自己的包名注册配置页，不替换其他插件页面。实施时用 `dsh-doc` 和 `cordis_inspect` 复核目标版本的 Slot、工具、配置和权限接口，再声明实际验证过的 DSH 兼容范围。配置通过 DSH 的配置机制保存；不直接重写用户的 profile 配置。
+配置页放在 **设置 → 插件 → dsh-betteroffice**。调研时已在 DSH `0.2.3-alpha.2` 的运行环境确认 `plugins.bundle.config` 可用：按 Bundle 自己的包名注册配置页，不替换其他插件页面。实施时用 `dsh-doc` 和 `cordis_inspect` 复核目标版本的 Slot、工具、配置和权限接口，再声明实际验证过的 DSH 兼容范围。配置通过 DSH 的配置机制保存；不直接重写用户的 profile 配置。
 
 Agent 只获得打开、检查、编辑副本、存档、恢复、交付等任务级操作。只在打开文档或指定交付位置时接收受检的路径参数；后续用插件发出的任务/文档 ID，绑定调用会话。不要向 Agent 暴露任意 MCP 调用、进程参数、任意删除路径、安装/更新接口，或能自行构造的授权标志。
 
