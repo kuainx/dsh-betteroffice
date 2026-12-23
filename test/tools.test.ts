@@ -122,6 +122,22 @@ test('close 把会话不匹配的错误原样暴露给模型', async () => {
   await assert.rejects(() => close.execute({ task: 'zzz' }, undefined), /别的会话/)
 })
 
+test('open 把 force 原样传给注册表，只有布尔 true 算数', async () => {
+  const got: (boolean | undefined)[] = []
+  const registry = makeRegistry({
+    open: async (_s, _id, input) => {
+      got.push(input.force)
+      return record
+    },
+  })
+  const defs = createToolDefinitions({ registry, sessionId: 's1', config: cfg })
+  const open = defs[0]!
+  await open.execute({ path: 'a.docx' }, undefined)
+  await open.execute({ path: 'a.docx', force: 'true' }, undefined)
+  await open.execute({ path: 'a.docx', force: true }, undefined)
+  assert.deepEqual(got, [false, false, true])
+})
+
 test('缺少必填参数时给中文错误', async () => {
   const defs = createToolDefinitions({ registry: makeRegistry(), sessionId: 's1', config: cfg })
   const open = defs[0]!

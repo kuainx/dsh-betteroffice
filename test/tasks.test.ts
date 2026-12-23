@@ -15,7 +15,7 @@ test('打开文档前先等启动恢复完成，避免读到半途的事务', as
   })
   const { reg } = harness({ awaitRecovery: () => gate })
   let opened = false
-  const pending = reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' }).then(() => {
+  const pending = reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true }).then(() => {
     opened = true
   })
   await new Promise((resolve) => setTimeout(resolve, 20))
@@ -25,9 +25,39 @@ test('打开文档前先等启动恢复完成，避免读到半途的事务', as
   assert.equal(opened, true)
 })
 
+test('docx 未带 force 时拦在打开之前，不 spawn 也不建目录', async () => {
+  const { reg, mounted, copies } = harness()
+  await assert.rejects(
+    () => reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' }),
+    (error: { code?: string; status?: number; message?: string }) =>
+      error.code === 'docx-needs-force' &&
+      error.status === 400 &&
+      /force: ?true/.test(String(error.message)),
+  )
+  assert.deepEqual(mounted, [])
+  assert.deepEqual(copies, [])
+  assert.deepEqual(reg.list('s1'), [])
+})
+
+test('docx 只读也拦', async () => {
+  const { reg, mounted } = harness()
+  await assert.rejects(
+    () => reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'read' }),
+    (error: { code?: string }) => error.code === 'docx-needs-force',
+  )
+  assert.deepEqual(mounted, [])
+})
+
+test('docx 带 force 才真的打开', async () => {
+  const { reg, mounted } = harness()
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
+  assert.equal(task.taskId, 'a71c2e90')
+  assert.deepEqual(mounted, ['bo_a71c2e90'])
+})
+
 test('只读打开挂载 bo_<id8> 且返回任务', async () => {
   const { reg, mounted } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   assert.equal(task.serverName, 'bo_a71c2e90')
   assert.equal(task.readOnly, true)
   assert.equal(task.root, 'C:/d')
@@ -36,7 +66,7 @@ test('只读打开挂载 bo_<id8> 且返回任务', async () => {
 
 test('关闭时释放挂载并标记任务不可再用', async () => {
   const { reg, disposed } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   await reg.close({}, 's1', task.taskId)
   assert.deepEqual(disposed, ['bo_a71c2e90'])
   assert.throws(
@@ -47,7 +77,7 @@ test('关闭时释放挂载并标记任务不可再用', async () => {
 
 test('透传调用直接落到该任务的连接上', async () => {
   const { reg, calls } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   const result = await reg.call('s1', task.taskId, 'xlsx_outline', { document: 'doc1' })
   assert.deepEqual(calls.at(-1), { name: 'xlsx_outline', args: { document: 'doc1' } })
   assert.equal(Array.isArray((result as { content: unknown[] }).content), true)
@@ -55,7 +85,7 @@ test('透传调用直接落到该任务的连接上', async () => {
 
 test('透传也不许绕过守卫去导出或列目录', async () => {
   const { reg } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   await assert.rejects(
     () => reg.call('s1', task.taskId, 'office_export', {}),
     (error: { code?: string }) => error.code === 'tool-denied' && /betteroffice_deliver/.test(String(error)),
@@ -64,7 +94,7 @@ test('透传也不许绕过守卫去导出或列目录', async () => {
 
 test('别的会话用同一 taskId 被拒', async () => {
   const { reg } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   assert.throws(
     () => reg.get('s2', task.taskId),
     (error: never) => (error as { code?: string }).code === 'task-foreign',
@@ -73,14 +103,14 @@ test('别的会话用同一 taskId 被拒', async () => {
 
 test('MCP 启动失败时不留下任务记录', async () => {
   const { reg, disposed } = harness({ failConnect: true })
-  await assert.rejects(() => reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' }), /spawn 失败/)
+  await assert.rejects(() => reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true }), /spawn 失败/)
   assert.deepEqual(reg.list('s1'), [])
   assert.deepEqual(disposed, [])
 })
 
 test('open 时插件自己调 office_open 并记下文档 id', async () => {
   const { reg, calls } = harness({ document: 'doc7' })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   assert.equal(task.documentId, 'doc7')
   assert.deepEqual(calls, [{ name: 'office_open', args: { path: 'a.docx' } }])
   assert.equal(task.openedPath, 'C:/d/a.docx')
@@ -88,7 +118,7 @@ test('open 时插件自己调 office_open 并记下文档 id', async () => {
 
 test('编辑副本：打开的是临时目录里的副本而不是源文件', async () => {
   const { reg, copies, calls } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true })
   const copy = join('C:/tmp/bo-x', 'a.docx')
   assert.equal(task.rootKind, 'temp')
   assert.equal(task.openedPath, copy)
@@ -105,7 +135,10 @@ test('office_open 失败时关掉连接、删掉临时目录、不留记录', as
       return tempDir
     },
   })
-  await assert.rejects(() => reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' }), /office_open 失败/)
+  await assert.rejects(
+    () => reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true }),
+    /office_open 失败/,
+  )
   assert.deepEqual(disposed, ['bo_a71c2e90'])
   assert.deepEqual(reg.list('s1'), [])
   assert.equal(existsSync(tempDir), false)
@@ -118,7 +151,7 @@ test('交付目录是链接时按真实路径校验，别把文件扔到源目�
   const { reg } = harness({
     makeTempDir: async () => mkdtemp(join(tmpdir(), 'bo-link-root-')),
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: source, mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: source, mode: 'edit', force: true })
 
   await assert.rejects(
     () => reg.deliver('s1', task.taskId, { dir: 'link' }),
@@ -139,7 +172,7 @@ test('检查点落在工作文件夹 checkpoints/ 下并写进台账', async () 
       runtimeVersion: '0.4.0',
     }),
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: source, mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: source, mode: 'edit', force: true })
   const saved = await reg.checkpoint('s1', task.taskId)
 
   assert.ok(task.workspaceDir !== null)
@@ -157,7 +190,7 @@ test('检查点落在工作文件夹 checkpoints/ 下并写进台账', async () 
 
 test('替换原文件前必须有 confirm，否则不导出也不动原件', async () => {
   const { reg, disposed, calls } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true })
   await assert.rejects(
     () => reg.replace('s1', task.taskId, {}),
     (error: never) => (error as { code?: string }).code === 'confirm-required',
@@ -184,7 +217,7 @@ test('confirm 为 true 时先导出草稿到中转目录再交给替换事务', 
       }
     },
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true })
   const outcome = await reg.replace('s1', task.taskId, { confirm: true })
 
   const staging = join(root, '.deliver', 'a.docx')
@@ -216,7 +249,7 @@ test('confirm 为 true 时先导出草稿到中转目录再交给替换事务', 
 
 test('只读任务不允许替换原文件', async () => {
   const { reg } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   await assert.rejects(
     () => reg.replace('s1', task.taskId, { confirm: true }),
     (error: never) => (error as { code?: string }).code === 'replace-failed',
@@ -231,7 +264,7 @@ test('临时目录编辑的检查点落在临时目录 checkpoints/ 下且不记
       return tempDir
     },
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true })
   const saved = await reg.checkpoint('s1', task.taskId)
   assert.equal(dirname(saved.path), join(tempDir, 'checkpoints'))
   assert.ok(existsSync(saved.path))
@@ -252,7 +285,7 @@ test('关闭任务时把清理设置与 discard 交给清理逻辑，且只在�
     },
   })
   const cwd = await mkdtemp(join(tmpdir(), 'bo-clean-'))
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd, mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd, mode: 'edit', force: true })
   await reg.close({}, 's1', task.taskId, { discard: true })
   assert.equal(calls.length, 1)
   const opts = calls[0] as { mode: string; dir: string; discard?: boolean }
@@ -270,7 +303,7 @@ test('编辑但不建工作文件夹时关闭任务不触发清理', async () =>
       return { remove: true, reason: '测试' }
     },
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true })
   await reg.close({}, 's1', task.taskId)
   assert.deepEqual(calls, [])
 })
@@ -278,7 +311,7 @@ test('编辑但不建工作文件夹时关闭任务不触发清理', async () =>
 test('tools 把子进程的工具清单原样给回去', async () => {
   const list = { tools: [{ name: 'docx_edit', inputSchema: { required: ['document'] } }] }
   const { reg } = harness({ toolList: list })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true })
 
   assert.deepEqual(await reg.tools('s1', task.taskId), list)
 })
@@ -296,7 +329,7 @@ test('MCP 说参数不对时提示先看 betteroffice_tools', async () => {
   const { reg } = harness({
     failCall: '{"code":"INVALID_ARGUMENT","message":"version: expected string"}',
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', mode: 'edit', force: true })
 
   await assert.rejects(
     () => reg.call('s1', task.taskId, 'xlsx_write_range', {}),

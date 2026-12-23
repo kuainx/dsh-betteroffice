@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, symlink, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { resolveDocumentPath } from '../src/paths.js'
+import { docxNeedsForce, resolveDocumentPath } from '../src/paths.js'
 
 test('相对路径按 cwd 解析并返回 sha256', async () => {
   const base = await mkdtemp(join(tmpdir(), 'bo-'))
@@ -39,6 +39,19 @@ test('不支持的后缀被拒绝', async () => {
     () => resolveDocumentPath('a.txt', base),
     (e: any) => e.code === 'unsupported-format',
   )
+})
+test('docNeedsForce：docx 没带 force 时要拦', () => {
+  assert.equal(docxNeedsForce('.docx'), true)
+  assert.equal(docxNeedsForce('.docx', false), true)
+  // 只有布尔 true 算数：字符串 "true" 不能当放行信号。
+  assert.equal(docxNeedsForce('.docx', 'true' as unknown as boolean), true)
+})
+test('docxNeedsForce：docx 显式 force 时放行', () => {
+  assert.equal(docxNeedsForce('.docx', true), false)
+})
+test('docxNeedsForce：xlsx 与 pptx 不受影响', () => {
+  assert.equal(docxNeedsForce('.xlsx'), false)
+  assert.equal(docxNeedsForce('.pptx'), false)
 })
 test('不存在给出 not-found', async () => {
   const base = await mkdtemp(join(tmpdir(), 'bo-'))

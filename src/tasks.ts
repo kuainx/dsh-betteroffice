@@ -11,7 +11,7 @@ import { DomainError } from './errors.js'
 import { deniedReason } from './guard.js'
 import { readToolJson } from './invoke.js'
 import type { McpConnection, McpSpawnSpec } from './mcp.js'
-import { sha256File, type ResolvedDoc } from './paths.js'
+import { sha256File, docxNeedsForce, type ResolvedDoc } from './paths.js'
 import { replaceOriginal } from './replace.js'
 import { needsWorkspace, planRoot, type RootKind, type RootPlan } from './root.js'
 import { appendCheckpoint, appendDelivery, createWorkspace, readLedger, type TaskLedger } from './workspace.js'
@@ -35,14 +35,28 @@ export function mcpRelativePath(root: string, target: string): string {
   return path
 }
 
-/** 交付目录只允许是源文件所在目录或其子目录。 */
-export function assertInsideDir(parent: string, target: string): void {
+/** docx 拦截文案：让 agent 知道下一步要么换 SuperDoc，要么显式 force。 */
+export function docxForceMessage(path: string): string {
+  return (
+    `这是 Word 文档：${path}。BetterOffice 对 docx 的读写不完整——公式、图片等不少内容读不出来，编辑能力也只到文本级。` +
+    '建议改用 SuperDoc 处理 docx；确定要用 BetterOffice，就带 force:true 重新打开。'
+  )
+}
+
+/** 交付目录只允许是源文件所在目录或其子目录。 */export function assertInsideDir(parent: string, target: string): void {
   const path = relative(parent, target)
   if (path === '' || (!path.startsWith('..') && !isAbsolute(path))) return
   throw new DomainError('delivery-outside', `只能在源文件所在目录或其子目录里交付：${target}`)
 }
 
-export type OpenInput = { path: string; cwd: string; mode?: 'read' | 'edit'; workspace?: boolean }
+export type OpenInput = {
+  path: string
+  cwd: string
+  mode?: 'read' | 'edit'
+  workspace?: boolean
+  /** docx 默认拦下并建议改用 SuperDoc；只有显式 force 才放行 BetterOffice。 */
+  force?: boolean
+}
 
 export type TaskRecord = {
   taskId: string
@@ -193,6 +207,9 @@ export function createTaskRegistry(deps: TaskRegistryDeps): TaskRegistry {
       await deps.awaitRecovery?.()
       const mode = input.mode ?? 'read'
       const doc = await deps.resolveDocument(input.path, input.cwd)
+      if (docxNeedsForce(doc.ext, input.force)) {
+        throw new DomainError('docx-needs-force', docxForceMessage(doc.absPath), { status: 400 })
+      }
       const config = deps.config()
       const taskId = deps.newTaskId()
       const serverName = `bo_${taskId}`

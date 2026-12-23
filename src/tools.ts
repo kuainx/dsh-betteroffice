@@ -83,7 +83,8 @@ export function createToolDefinitions(deps: ToolDeps): ToolDefinition[] {
     description:
       '打开一个 .docx/.xlsx/.pptx 文档并创建 BetterOffice 任务。这是唯一接受文件路径的工具；' +
       'mode=read 只在文档所在目录上以只读方式挂载，绝不修改原文件；mode=edit 在副本或工作文件夹里改。' +
-      '返回的 taskId 之后所有操作都用它。相对路径按当前会话工作目录解析。',
+      '返回的 taskId 之后所有操作都用它。相对路径按当前会话工作目录解析。' +
+      '.docx 默认被拦下并建议改用 SuperDoc（公式、图片等读不出来）；确定要用 BetterOffice 就带 force:true。',
     parameters: {
       type: 'object',
       properties: {
@@ -98,6 +99,12 @@ export function createToolDefinitions(deps: ToolDeps): ToolDefinition[] {
           type: 'boolean',
           description: 'edit 时是否要求使用工作文件夹保存草稿与检查点',
         },
+        force: {
+          type: 'boolean',
+          description:
+            'docx 默认被拦下（建议改用 SuperDoc：BetterOffice 读不出公式、图片等，编辑也只到文本级）。' +
+            '确定要用 BetterOffice 时才带 force:true；它只跳过这条提示，不改变只读/副本/替换的安全流程。',
+        },
       },
       required: ['path'],
       additionalProperties: false,
@@ -110,6 +117,7 @@ export function createToolDefinitions(deps: ToolDeps): ToolDefinition[] {
         cwd: cwdOf(),
         mode,
         workspace: args.workspace === true,
+        force: args.force === true,
       })
       return view(task)
     },

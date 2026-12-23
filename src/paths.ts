@@ -24,6 +24,14 @@ function samePath(a: string, b: string): boolean {
   return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
 }
 
+/**
+ * BetterOffice 对 docx 的读写不完整（公式、图片等会丢），编辑也只到文本级；
+ * 默认建议改用 SuperDoc，只有调用方显式 force 才放行。
+ */
+export function docxNeedsForce(ext: DocExt, force?: boolean): boolean {
+  return ext === '.docx' && force !== true
+}
+
 export async function sha256File(path: string): Promise<string> {
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer)

@@ -33,7 +33,7 @@ test('交付把草稿另存到目标目录并清掉中转文件', async () => {
   const { reg } = harness({
     makeTempDir: async () => mkdtemp(join(tmpdir(), 'bo-dlv-')),
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: dir, mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: dir, mode: 'edit', force: true })
 
   const delivered = await reg.deliver('s1', task.taskId, { dir: outDir })
   assert.equal(delivered.path, join(outDir, 'a.docx'))
@@ -46,13 +46,13 @@ test('交付目录越出源文件目录时拒绝', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'bo-doc-out-'))
   await writeFile(join(dir, 'a.docx'), 'source-bytes')
   const { reg } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: dir, mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: dir, mode: 'edit', force: true })
   await assert.rejects(() => reg.deliver('s1', task.taskId, { dir: '..\\elsewhere' }), /只能在源文件所在目录/)
 })
 
 test('只读任务不提供交付', async () => {
   const { reg } = harness()
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: 'C:/d', force: true })
   await assert.rejects(() => reg.deliver('s1', task.taskId, { dir: 'C:/out' }), /只读/)
 })
 
@@ -67,7 +67,7 @@ test('交付成功后写进工作文件夹台账', async () => {
       runtimeVersion: '0.4.0',
     }),
   })
-  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: source, mode: 'edit' })
+  const task = await reg.open({}, 's1', { path: 'a.docx', cwd: source, mode: 'edit', force: true })
   const outDir = join(source, 'out')
   const delivered = await reg.deliver('s1', task.taskId, { dir: outDir })
   const ledger = await readLedger(task.workspaceDir as string)
